@@ -11,11 +11,11 @@ import (
 	"github.com/Kaese72/adapter-attendant/internal/logging"
 	"github.com/Kaese72/adapter-attendant/internal/restwebapp"
 	"github.com/Kaese72/authentication/usertoken"
+	"github.com/Kaese72/huemie-lib/telemetry"
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humamux"
+	_ "github.com/go-sql-driver/mysql"
 	"github.com/gorilla/mux"
-	"go.elastic.co/apm/module/apmsql"
-	_ "go.elastic.co/apm/module/apmsql/mysql"
 )
 
 func parseTokenList(raw string) []string {
@@ -29,13 +29,16 @@ func parseTokenList(raw string) []string {
 }
 
 func main() {
+	shutdownTelemetry := telemetry.Setup(context.Background(), "adapter-attendant")
+	defer shutdownTelemetry(context.Background())
+
 	pluginTokens := parseTokenList(config.Loaded.Auth.PluginTokens)
 	if len(pluginTokens) == 0 {
 		logging.Error("must supply auth plugin-tokens", context.Background())
 		os.Exit(1)
 	}
 
-	db, err := apmsql.Open("mysql", fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&loc=UTC", config.Loaded.Database.User, config.Loaded.Database.Password, config.Loaded.Database.Host, config.Loaded.Database.Port, config.Loaded.Database.Database))
+	db, err := telemetry.OpenDB("mysql", fmt.Sprintf("%s:%s@tcp(%s:%d)/%s?parseTime=true&loc=UTC", config.Loaded.Database.User, config.Loaded.Database.Password, config.Loaded.Database.Host, config.Loaded.Database.Port, config.Loaded.Database.Database))
 	if err != nil {
 		logging.Error(err.Error(), context.Background())
 		os.Exit(1)
@@ -84,13 +87,13 @@ func main() {
 	huma.Post(internalAPI, "/adapter-attendant-internal/v1/argocd-plugin/api/v1/getparams.execute", restWebapp.PluginGetParams)
 
 	go func() {
-		if err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", config.Loaded.InternalPort), internalRouter); err != nil {
+		if err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", config.Loaded.InternalPort), telemetry.Router(internalRouter)); err != nil {
 			logging.Error(err.Error(), context.Background())
 			os.Exit(1)
 		}
 	}()
 
-	if err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", config.Loaded.PublicPort), publicRouter); err != nil {
+	if err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", config.Loaded.PublicPort), telemetry.Router(publicRouter)); err != nil {
 		logging.Error(err.Error(), context.Background())
 		os.Exit(1)
 	}
