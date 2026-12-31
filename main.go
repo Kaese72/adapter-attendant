@@ -61,36 +61,39 @@ func main() {
 	publicRouter := mux.NewRouter()
 	// API tokens are accepted (looked up in the authentication service) only
 	// when its internal URL is configured; use tokens always are.
-	authOptions := []usertoken.MiddlewareOption{usertoken.SkipPrefixes("/adapter-attendant/openapi", "/adapter-attendant/docs")}
+	authOptions := []usertoken.MiddlewareOption{usertoken.SkipPrefixes("/service/adapter-attendant/openapi", "/service/adapter-attendant/docs")}
 	if config.Loaded.Auth.InternalURL != "" {
 		authOptions = append(authOptions, usertoken.AcceptAPITokens(usertoken.NewIntrospector(config.Loaded.Auth.InternalURL, config.Loaded.Auth.ServiceAccountTokenPath)))
 	}
 	publicRouter.Use(usertoken.NewMiddleware(pubKey, authOptions...))
 	publicHumaConfig := huma.DefaultConfig("adapter-attendant", "1.0.0")
-	publicHumaConfig.OpenAPIPath = "/adapter-attendant/openapi"
-	publicHumaConfig.DocsPath = "/adapter-attendant/docs"
+	publicHumaConfig.OpenAPIPath = "/service/adapter-attendant/openapi"
+	publicHumaConfig.DocsPath = "/service/adapter-attendant/docs"
 	publicAPI := humamux.New(publicRouter, publicHumaConfig)
 
-	huma.Get(publicAPI, "/adapter-attendant/v1/adapters", restWebapp.GetAdaptersV1)
-	huma.Post(publicAPI, "/adapter-attendant/v1/adapters", restWebapp.PostAdapterV1)
-	huma.Get(publicAPI, "/adapter-attendant/v1/adapters/{id}", restWebapp.GetAdapterV1)
-	huma.Delete(publicAPI, "/adapter-attendant/v1/adapters/{id}", restWebapp.DeleteAdapterV1)
-	huma.Post(publicAPI, "/adapter-attendant/v1/adapters/{id}/sync", restWebapp.SyncAdapterV1)
-	huma.Post(publicAPI, "/adapter-attendant/v1/adapters/{id}/update", restWebapp.UpdateAdapterV1)
-	huma.Get(publicAPI, "/adapter-attendant/v1/adapters/{id}/address", restWebapp.GetAdapterAddressV1)
-	huma.Get(publicAPI, "/adapter-attendant/v1/adapters/{id}/arguments", restWebapp.GetAdapterArgumentsForAdapterV1)
-	huma.Post(publicAPI, "/adapter-attendant/v1/adapters/{id}/arguments", restWebapp.PostAdapterArgumentsForAdapterV1)
-	huma.Delete(publicAPI, "/adapter-attendant/v1/adapters/{id}/arguments/{argumentId}", restWebapp.DeleteAdapterArgumentsForAdapterV1)
-	huma.Patch(publicAPI, "/adapter-attendant/v1/adapters/{adapterId}/arguments/{argumentId}", restWebapp.PatchAdapterArgumentsForAdapterV1)
+	huma.Get(publicAPI, "/service/adapter-attendant/v1/adapters", restWebapp.GetAdaptersV1)
+	huma.Post(publicAPI, "/service/adapter-attendant/v1/adapters", restWebapp.PostAdapterV1)
+	huma.Get(publicAPI, "/service/adapter-attendant/v1/adapters/{id}", restWebapp.GetAdapterV1)
+	huma.Delete(publicAPI, "/service/adapter-attendant/v1/adapters/{id}", restWebapp.DeleteAdapterV1)
+	huma.Post(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/sync", restWebapp.SyncAdapterV1)
+	huma.Post(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/update", restWebapp.UpdateAdapterV1)
+	huma.Get(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/address", restWebapp.GetAdapterAddressV1)
+	huma.Get(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/arguments", restWebapp.GetAdapterArgumentsForAdapterV1)
+	huma.Post(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/arguments", restWebapp.PostAdapterArgumentsForAdapterV1)
+	huma.Delete(publicAPI, "/service/adapter-attendant/v1/adapters/{id}/arguments/{argumentId}", restWebapp.DeleteAdapterArgumentsForAdapterV1)
+	huma.Patch(publicAPI, "/service/adapter-attendant/v1/adapters/{adapterId}/arguments/{argumentId}", restWebapp.PatchAdapterArgumentsForAdapterV1)
 
 	// Internal router (adapter-attendant-internal) — no auth, restrict via NetworkPolicy.
 	// The exception is the ArgoCD Plugin generator endpoint, which also
 	// checks its own plugin token.
 	internalRouter := mux.NewRouter()
-	internalAPI := humamux.New(internalRouter, huma.DefaultConfig("adapter-attendant-internal", "1.0.0"))
+	internalHumaConfig := huma.DefaultConfig("adapter-attendant-internal", "1.0.0")
+	internalHumaConfig.OpenAPIPath = "/service/adapter-attendant-internal/openapi"
+	internalHumaConfig.DocsPath = ""
+	internalAPI := humamux.New(internalRouter, internalHumaConfig)
 
-	huma.Get(internalAPI, "/adapter-attendant-internal/v1/adapters/{id}/address", restWebapp.GetAdapterAddressV1)
-	huma.Post(internalAPI, "/adapter-attendant-internal/v1/argocd-plugin/api/v1/getparams.execute", restWebapp.PluginGetParams)
+	huma.Get(internalAPI, "/service/adapter-attendant-internal/v1/adapters/{id}/address", restWebapp.GetAdapterAddressV1)
+	huma.Post(internalAPI, "/service/adapter-attendant-internal/v1/argocd-plugin/api/v1/getparams.execute", restWebapp.PluginGetParams)
 
 	go func() {
 		if err := http.ListenAndServe(fmt.Sprintf("0.0.0.0:%d", config.Loaded.InternalPort), telemetry.Router(internalRouter)); err != nil {

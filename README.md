@@ -61,5 +61,5 @@ applicationset-controller:
 
 | | |
 |---|---|
-| `GET /adapter-attendant-internal/v1/adapters/{id}/address` | the adapter's in-cluster address, for device-store |
-| `POST /adapter-attendant-internal/v1/argocd-plugin/api/v1/getparams.execute` | ArgoCD Plugin generator, bearer plugin token |
+| `GET /service/adapter-attendant-internal/v1/adapters/{id}/address` | the adapter's in-cluster address, for device-store |
+| `POST /service/adapter-attendant-internal/v1/argocd-plugin/api/v1/getparams.execute` | ArgoCD Plugin generator, bearer plugin token |
